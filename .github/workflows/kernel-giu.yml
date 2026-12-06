@@ -29,12 +29,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-tags: true
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential bc bison flex cpio gzip libelf-dev libssl-dev ${{ matrix.packages }}
+      - name: Fetch the signed upstream base
+        run: git fetch --depth=1 --no-tags origin refs/tags/v6.18.67:refs/tags/v6.18.67
       - name: Validate scripts and tracked whitespace
         run: |
           bash -n tools/kernel-giu/smoke.sh

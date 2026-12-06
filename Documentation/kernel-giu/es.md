@@ -31,6 +31,18 @@ Para una comparación, apunta el tercer argumento del script a otro checkout de 
 
 La matriz comprueba AMD64, ARM64 y RISC-V en [GitHub Actions](https://github.com/Dirix24/Kernel-Giu/actions). Consulta el informe de entrega para los resultados efectivos. Las demás arquitecturas presentes en `arch/` están pendientes de compilación y arranque. Las arquitecturas de la matriz tienen pendiente la validación física.
 
+## Validación local
+
+| Arquitectura | Compilación | QEMU TCG y pruebas funcionales |
+| --- | --- | --- |
+| AMD64 | GCC 14.2.0 | Superadas, incluida la demostración UART |
+| ARM64 | GCC cruzado 14.2.0 | Superadas |
+| RISC-V 64 | GCC cruzado 14.2.0 | Superadas tras corregir el perfil |
+
+QEMU 10.0.13 ejecutó `/init`, detectó dos vCPU y memoria, verificó la lectura VirtIO y UDP en loopback, cargó y descargó el módulo y se apagó en las tres arquitecturas. En AMD64 se recompiló el árbol upstream en otro directorio. La imagen, el initramfs y la configuración coincidieron byte por byte y ambos invitados superaron la prueba.
+
+**Incidencias resueltas.** La primera configuración AMD64 omitía la dependencia `BLK_DEV` de VirtIO. RISC-V necesitó `SERIAL_OF_PLATFORM` para la consola de QEMU y `FPU` para el ABI LP64D de la libc estática. Se conservan registros de los intentos fallidos y de las correcciones. El perfil mínimo se diseñó para máquinas virtuales de prueba e incluye opciones de diagnóstico y una política de módulos de laboratorio. Usa un perfil de seguridad adecuado para cualquier despliegue.
+
 ## Demostración UART en AMD64
 
 ```bash

@@ -31,6 +31,18 @@ For the upstream comparison, pass a separate Linux checkout of `v6.18.67` as the
 
 [GitHub Actions](https://github.com/Dirix24/Kernel-Giu/actions) defines the build and smoke matrix. See the delivery report for observed results. Other upstream architectures under `arch/` retain their source and are untested. Physical validation remains pending for the matrix architectures.
 
+## Local validation
+
+| Architecture | Build | QEMU TCG and functional checks |
+| --- | --- | --- |
+| AMD64 | GCC 14.2.0 | Passed, including the UART demonstration |
+| ARM64 | Cross GCC 14.2.0 | Passed |
+| 64-bit RISC-V | Cross GCC 14.2.0 | Passed after profile fixes |
+
+QEMU 10.0.13 ran `/init` on all three architectures. Each guest reported two vCPUs and available memory, verified a VirtIO read and UDP loopback, loaded and unloaded the module and powered off. An independent build from the pristine Linux AMD64 tree produced byte-identical kernel, initramfs and configuration files and passed the same functional checks.
+
+**Resolved issues.** The first AMD64 configuration omitted VirtIO's `BLK_DEV` prerequisite. RISC-V needed `SERIAL_OF_PLATFORM` for the QEMU console and `FPU` for the static libc's LP64D ABI. Logs cover the failed attempts and the fixes. The minimum profile targets test VMs, with diagnostics and module policy suited to that setting. Use an appropriate security profile for deployments.
+
 ## AMD64 UART demonstration
 
 ```bash

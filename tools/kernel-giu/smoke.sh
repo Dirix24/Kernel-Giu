@@ -38,8 +38,17 @@ mkdir "$out/build" "$out/module" "$out/root"
 cp "$kit/probe.c" "$out/module/"
 printf 'obj-m := probe.o\n' > "$out/module/Makefile"
 kmake=(make -C "$source_tree" O="$out/build" ARCH="$arch" CROSS_COMPILE="$triple")
-"${kmake[@]}" KCONFIG_ALLCONFIG="$kit/smoke.config" allnoconfig
-for symbol in MODULES MODULE_UNLOAD BLK_DEV_INITRD RD_GZIP BINFMT_ELF INET DEVTMPFS PROC_FS VIRTIO_BLK; do
+profile="$kit/smoke.config"
+boot_args="console=$console rdinit=/init loglevel=7 panic=1"
+required=(MODULES MODULE_UNLOAD BLK_DEV_INITRD RD_GZIP BINFMT_ELF INET DEVTMPFS PROC_FS VIRTIO_BLK)
+if [[ $arch == riscv ]]; then
+    cat "$profile" "$kit/riscv64.config" > "$out/smoke.config"
+    profile="$out/smoke.config"
+    boot_args="earlycon $boot_args"
+    required+=(SERIAL_OF_PLATFORM FPU)
+fi
+"${kmake[@]}" KCONFIG_ALLCONFIG="$profile" allnoconfig
+for symbol in "${required[@]}"; do
     if ! grep -qx "CONFIG_$symbol=y" "$out/build/.config"; then
         echo "Smoke profile requires CONFIG_$symbol=y" >&2
         exit 1
@@ -62,7 +71,7 @@ cp "$out/build/.config" "$out/kernel.config"
 timeout --kill-after=5s 120s "$qemu" -machine "$machine,accel=tcg" -cpu "$cpu" \
     -smp 2 -m 256M -display none -monitor none -serial stdio -no-reboot -nic none \
     -kernel "$out/$target" -initrd "$out/initramfs.cpio.gz" \
-    -append "console=$console rdinit=/init loglevel=7 panic=1" \
+    -append "$boot_args" \
     -drive "if=none,id=test,file=$out/test.raw,format=raw,readonly=on" \
     -device "virtio-blk-$bus,drive=test" | tee "$out/serial.log"
 grep -q 'GIU SYSTEM .* cpus=2 memory=' "$out/serial.log"

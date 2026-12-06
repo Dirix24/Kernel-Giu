@@ -1,0 +1,108 @@
+name: Kernel-Giu smoke tests
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*-experimental.*']
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            packages: qemu-system-x86
+          - arch: arm64
+            packages: qemu-system-arm gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          - arch: riscv64
+            packages: qemu-system-misc gcc-riscv64-linux-gnu libc6-dev-riscv64-cross
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex cpio gzip libelf-dev libssl-dev ${{ matrix.packages }}
+      - name: Fetch the signed upstream base
+        run: git fetch --depth=1 --no-tags origin refs/tags/v6.18.67:refs/tags/v6.18.67
+      - name: Validate scripts and tracked whitespace
+        run: |
+          bash -n tools/kernel-giu/smoke.sh
+          python3 -m py_compile tools/kernel-giu/uart-demo.py
+          git diff --check v6.18.67 -- README.md Documentation/kernel-giu tools/kernel-giu .github/workflows/kernel-giu.yml
+      - name: Build and boot under QEMU
+        run: tools/kernel-giu/smoke.sh "${{ matrix.arch }}" "$RUNNER_TEMP/giu"
+      - name: Test emulated UART
+        if: matrix.arch == 'amd64'
+        run: python3 tools/kernel-giu/uart-demo.py "$RUNNER_TEMP/giu/bzImage" "$RUNNER_TEMP/giu-uart"
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kernel-giu-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/giu/run.log
+            ${{ runner.temp }}/giu/serial.log
+            ${{ runner.temp }}/giu/SHA256SUMS
+            ${{ runner.temp }}/giu/kernel.config
+            ${{ runner.temp }}/giu/initramfs.cpio.gz
+            ${{ runner.temp }}/giu/bzImage
+            ${{ runner.temp }}/giu/Image
+            ${{ runner.temp }}/giu-uart/*.log
+
+  experimental-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'Dirix24/Kernel-Giu'
+    needs: smoke
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: kernel-giu-*
+          path: evidence
+      - name: Verify and package artifacts
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for arch in amd64 arm64 riscv64; do
+            directory="evidence/kernel-giu-$arch"
+            mapfile -t manifests < <(find "$directory" -type f -name SHA256SUMS)
+            test "${#manifests[@]}" -eq 1
+            (cd "$(dirname "${manifests[0]}")" && sha256sum -c SHA256SUMS)
+            test -n "$(find "$directory" -type f -name serial.log -print -quit)"
+            tar -C "$directory" -czf "assets/kernel-giu-$arch.tar.gz" .
+          done
+          (cd assets && sha256sum ./*.tar.gz > SHA256SUMS)
+      - name: Publish experimental prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+-experimental\.[0-9]+$ ]]
+          cat > notes.md <<EOF
+          Experimental Kernel-Giu snapshot based on Linux v6.18.67.
+          Project commit: $GITHUB_SHA
+          Upstream commit: 18432203ad73e7a43af5a25973d8c8f0746a8121
+
+          The AMD64, ARM64 and RISC-V QEMU smoke jobs passed for this run.
+          AMD64 additionally passed the emulated UART test.
+          Physical hardware, real-time guarantees and production security validation remain pending.
+
+          Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          EOF
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --latest=false --title "Kernel-Giu $GITHUB_REF_NAME" \
+            --notes-file notes.md assets/*.tar.gz assets/SHA256SUMS

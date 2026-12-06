@@ -44,7 +44,7 @@ required=(MODULES MODULE_UNLOAD BLK_DEV_INITRD RD_GZIP BINFMT_ELF INET DEVTMPFS 
 if [[ $arch == riscv ]]; then
     cat "$profile" "$kit/riscv64.config" > "$out/smoke.config"
     profile="$out/smoke.config"
-    boot_args="earlycon $boot_args"
+    boot_args="earlycon riscv_isa_fallback $boot_args"
     required+=(SERIAL_OF_PLATFORM FPU)
 fi
 "${kmake[@]}" KCONFIG_ALLCONFIG="$profile" allnoconfig

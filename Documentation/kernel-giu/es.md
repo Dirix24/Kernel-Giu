@@ -41,7 +41,7 @@ La matriz comprueba AMD64, ARM64 y RISC-V en [GitHub Actions](https://github.com
 
 QEMU 10.0.13 ejecutó `/init`, detectó dos vCPU y memoria, verificó la lectura VirtIO y UDP en loopback, cargó y descargó el módulo y se apagó en las tres arquitecturas. En AMD64 se recompiló el árbol upstream en otro directorio. La imagen, el initramfs y la configuración coincidieron byte por byte y ambos invitados superaron la prueba.
 
-**Incidencias resueltas.** La primera configuración AMD64 omitía la dependencia `BLK_DEV` de VirtIO. RISC-V necesitó `SERIAL_OF_PLATFORM` para la consola de QEMU y `FPU` para el ABI LP64D de la libc estática. Se conservan registros de los intentos fallidos y de las correcciones. El perfil mínimo se diseñó para máquinas virtuales de prueba e incluye opciones de diagnóstico y una política de módulos de laboratorio. Usa un perfil de seguridad adecuado para cualquier despliegue.
+**Incidencias resueltas.** La primera configuración AMD64 omitía la dependencia `BLK_DEV` de VirtIO. RISC-V necesitó `SERIAL_OF_PLATFORM` para la consola de QEMU y `FPU` para el ABI LP64D de la libc estática. QEMU 8.2 usa la propiedad Device Tree antigua `riscv,isa` y requiere el parámetro `riscv_isa_fallback` en la prueba. Se conservan registros de los intentos fallidos y de las correcciones. El perfil mínimo se diseñó para máquinas virtuales de prueba e incluye opciones de diagnóstico y una política de módulos de laboratorio. Usa un perfil de seguridad adecuado para cualquier despliegue.
 
 ## Demostración UART en AMD64
 

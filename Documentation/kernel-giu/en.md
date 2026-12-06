@@ -41,7 +41,7 @@ For the upstream comparison, pass a separate Linux checkout of `v6.18.67` as the
 
 QEMU 10.0.13 ran `/init` on all three architectures. Each guest reported two vCPUs and available memory, verified a VirtIO read and UDP loopback, loaded and unloaded the module and powered off. An independent build from the pristine Linux AMD64 tree produced byte-identical kernel, initramfs and configuration files and passed the same functional checks.
 
-**Resolved issues.** The first AMD64 configuration omitted VirtIO's `BLK_DEV` prerequisite. RISC-V needed `SERIAL_OF_PLATFORM` for the QEMU console and `FPU` for the static libc's LP64D ABI. Logs cover the failed attempts and the fixes. The minimum profile targets test VMs, with diagnostics and module policy suited to that setting. Use an appropriate security profile for deployments.
+**Resolved issues.** The first AMD64 configuration omitted VirtIO's `BLK_DEV` prerequisite. RISC-V needed `SERIAL_OF_PLATFORM` for the QEMU console and `FPU` for the static libc's LP64D ABI. QEMU 8.2 uses the legacy `riscv,isa` Device Tree property and requires the `riscv_isa_fallback` boot parameter in the test. Logs cover the failed attempts and the fixes. The minimum profile targets test VMs, with diagnostics and module policy suited to that setting. Use an appropriate security profile for deployments.
 
 ## AMD64 UART demonstration
 

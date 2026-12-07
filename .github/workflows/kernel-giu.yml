@@ -66,7 +66,9 @@ jobs:
         run: tools/kernel-giu/smoke.sh "${{ matrix.arch }}" "$RUNNER_TEMP/giu"
       - name: Test emulated UART
         if: matrix.name == 'amd64'
-        run: python3 tools/kernel-giu/uart-demo.py "$RUNNER_TEMP/giu/bzImage" "$RUNNER_TEMP/giu-uart"
+        run: |
+          python3 tools/kernel-giu/uart-demo.py "$RUNNER_TEMP/giu/bzImage" "$RUNNER_TEMP/giu-uart"
+          python3 tools/kernel-giu/uart-demo.py "$RUNNER_TEMP/giu/bzImage" "$RUNNER_TEMP/giu-pair" --pair
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -81,6 +83,7 @@ jobs:
             ${{ runner.temp }}/giu/bzImage
             ${{ runner.temp }}/giu/Image
             ${{ runner.temp }}/giu-uart/*.log
+            ${{ runner.temp }}/giu-pair/*/*.log
 
   experimental-release:
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'Dirix24/Kernel-Giu'
@@ -120,7 +123,7 @@ jobs:
 
           The AMD64, i386, ARM64 and RISC-V QEMU jobs passed for this run.
           The AMD64 lab exercised the robot and latency profiles with and without PREEMPT_RT.
-          AMD64 additionally passed the emulated UART test.
+          AMD64 additionally passed the emulated UART and two-guest relay tests.
           Physical hardware, real-time guarantees and production security validation remain pending.
 
           Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID

@@ -79,7 +79,11 @@ int main(void)
 	cfmakeraw(&serial);
 	if (cfsetspeed(&serial, B115200) || tcsetattr(fd, TCSANOW, &serial))
 		finish(0);
+	#ifdef GIU_NODE
+	if (dprintf(fd, "SENSOR %s 42\n", GIU_NODE) < 0)
+#else
 	if (dprintf(fd, "SENSOR 42\n") < 0)
+#endif
 		finish(0);
 
 	for (int i = 0; i < 4; i++) {
@@ -92,6 +96,12 @@ int main(void)
 			position = 0;
 			if (dprintf(fd, "STOP 0\n") < 0)
 				finish(0);
+#ifdef GIU_NODE
+			if (read_line(fd, line, sizeof(line)) != 1 || strcmp(line, "SAMPLE"))
+				finish(0);
+			if (dprintf(fd, "SENSOR %s 42\n", GIU_NODE) < 0)
+				finish(0);
+#endif
 		}
 		frame = read_line(fd, line, sizeof(line));
 		requested = frame == 1 ? actuator_command(line) : -1;

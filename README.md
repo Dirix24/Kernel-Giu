@@ -29,7 +29,8 @@ flowchart LR
 | RealTime | Experimental. Perfiles normal y PREEMPT_RT para AMD64 y medición de despertares bajo carga en QEMU. |
 | Secure, Recovery y Diagnostics | Experimental. Proceso de inferencia con UID sin privilegios, límites de recursos, validación de entradas y registros de fallos. |
 | Vision | Experimental. Reconocimiento de un marcador sintético en imágenes PGM en el anfitrión. |
-| Voice, Adaptive, Distributed, Lite, Energy, Resilient, Compute e Interactive | Planificados. Consulta los criterios de aceptación y el alcance en la guía. |
+| Distributed | Experimental. Dos invitados QEMU intercambian lecturas mediante un relé UART en el anfitrión. |
+| Voice, Adaptive, Lite, Energy, Resilient, Compute e Interactive | Planificados. Consulta los criterios de aceptación y el alcance en la guía. |
 | Hardware físico | Pendiente de validación física. |
 
 ## English
@@ -46,7 +47,8 @@ Linux manages CPU, memory and devices. Inference, robot control and future ROS 2
 | RealTime | Experimental. AMD64 normal and PREEMPT_RT profiles and QEMU wake-up measurements under load. |
 | Secure, Recovery and Diagnostics | Experimental. Unprivileged inference, resource limits, input validation and fault logs. |
 | Vision | Experimental. Host-side synthetic marker recognition in PGM images. |
-| Voice, Adaptive, Distributed, Lite, Energy, Resilient, Compute and Interactive | Planned. See the guide for scope and acceptance criteria. |
+| Distributed | Experimental. Two QEMU guests exchange observations through a host UART relay. |
+| Voice, Adaptive, Lite, Energy, Resilient, Compute and Interactive | Planned. See the guide for scope and acceptance criteria. |
 | Physical hardware | Pending physical validation. |
 
 ## Compilar y ejecutar / Build and run
@@ -59,6 +61,7 @@ tools/kernel-giu/smoke.sh amd64 ../giu-base
 GIU_PROFILE=stage2 tools/kernel-giu/smoke.sh amd64 ../giu-robot
 GIU_PROFILE=realtime tools/kernel-giu/smoke.sh amd64 ../giu-rt
 python3 tools/kernel-giu/uart-demo.py ../giu-robot/bzImage ../giu-uart
+python3 tools/kernel-giu/uart-demo.py ../giu-robot/bzImage ../giu-pair --pair
 python3 tools/kernel-giu/robot/vision.py
 ```
 

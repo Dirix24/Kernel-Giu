@@ -160,23 +160,38 @@ static int authorized_speed(int sensor_status, int distance, bool proposal_ok, i
 	return speed;
 }
 
-static void cycle(const char *scenario, const char *model, int expected)
+struct actuator {
+	int speed;
+	int position;
+};
+
+static void cycle(struct actuator *actuator, const char *scenario, const char *model,
+		  int expected)
 {
 	struct proposal result = { 0 };
-	int distance = 0;
+	int distance = 0, latest;
 	int sensor_status = sample(&distance);
 	bool ok = !sensor_status && propose(distance, model, &result);
-	int actuator = authorized_speed(sensor_status, distance, ok, result.speed);
+
+	/* The reading can expire or change while the worker computes. */
+	if (ok) {
+		sensor_status = sample(&latest);
+		if (!sensor_status && latest != distance)
+			sensor_status = -ESTALE;
+	}
+	actuator->speed = authorized_speed(sensor_status, distance, ok, result.speed);
+	actuator->position += actuator->speed;
 
 	printf("GIU ROBOT %s sample_status=%d distance_mm=%d model_ok=%d proposal=%d "
-	       "actuator=%d inference_ns=%ld model_peak_rss_kib=%ld\n",
-	       scenario, sensor_status, distance, ok, result.speed, actuator,
-	       result.ns, result.rss_kib);
-	require(actuator == expected, scenario);
+	       "actuator=%d position=%d inference_ns=%ld model_peak_rss_kib=%ld\n",
+	       scenario, sensor_status, distance, ok, result.speed, actuator->speed,
+	       actuator->position, result.ns, result.rss_kib);
+	require(actuator->speed == expected, scenario);
 }
 
 int main(void)
 {
+	struct actuator actuator = { 0 };
 	int distance;
 
 	require(sample(&distance) == -ENODATA, "uninitialized sensor");
@@ -186,16 +201,17 @@ int main(void)
 	require(inject("bad\n", 4) == -EINVAL, "invalid syntax");
 	require(inject("1000\0bad", 8) == -EINVAL, "embedded NUL");
 	require(sample(&distance) == 0 && distance == 1000, "atomic rejection");
-	cycle("clear", "/range-linear.txt", 20);
+	cycle(&actuator, "clear", "/range-linear.txt", 20);
 	require(authorized_speed(0, 1000, true, 81) == 0, "out-of-range proposal");
-	cycle("malformed-model", "/invalid-model.txt", 0);
+	cycle(&actuator, "malformed-model", "/invalid-model.txt", 0);
 	require(inject("100\n", 4) == 0, "obstacle sample");
-	cycle("obstacle", "/range-linear.txt", 0);
+	cycle(&actuator, "obstacle", "/range-linear.txt", 0);
 	require(sleep(2) == 0, "expiry wait");
 	require(sample(&distance) == -ETIMEDOUT, "sample expired");
-	cycle("link-lost", "/range-linear.txt", 0);
+	cycle(&actuator, "link-lost", "/range-linear.txt", 0);
 	require(inject("2000\n", 5) == 0, "sensor recovered");
-	cycle("recovered", "/range-linear.txt", 40);
+	cycle(&actuator, "recovered", "/range-linear.txt", 40);
+	require(actuator.position == 60, "simulated motion and stops");
 	puts("GIU ROBOT PASS");
 	return 0;
 }

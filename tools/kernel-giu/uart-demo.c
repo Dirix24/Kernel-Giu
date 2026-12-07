@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <linux/reboot.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,12 +79,32 @@ int main(void)
 	cfmakeraw(&serial);
 	if (cfsetspeed(&serial, B115200) || tcsetattr(fd, TCSANOW, &serial))
 		finish(0);
+	#ifdef GIU_NODE
+	if (dprintf(fd, "SENSOR %s 42\n", GIU_NODE) < 0)
+#else
 	if (dprintf(fd, "SENSOR 42\n") < 0)
+#endif
 		finish(0);
 
-	for (int i = 0; i < 3; i++) {
-		int frame = read_line(fd, line, sizeof(line));
-		int requested = frame == 1 ? actuator_command(line) : -1;
+	for (int i = 0; i < 4; i++) {
+		struct pollfd pending = { .fd = fd, .events = POLLIN };
+		int frame, requested;
+
+		if (i == 3) {
+			if (poll(&pending, 1, 1000) != 0)
+				finish(0);
+			position = 0;
+			if (dprintf(fd, "STOP 0\n") < 0)
+				finish(0);
+#ifdef GIU_NODE
+			if (read_line(fd, line, sizeof(line)) != 1 || strcmp(line, "SAMPLE"))
+				finish(0);
+			if (dprintf(fd, "SENSOR %s 42\n", GIU_NODE) < 0)
+				finish(0);
+#endif
+		}
+		frame = read_line(fd, line, sizeof(line));
+		requested = frame == 1 ? actuator_command(line) : -1;
 
 		if (frame < 0)
 			finish(0);
@@ -101,5 +122,5 @@ int main(void)
 	if (tcdrain(fd))
 		finish(0);
 	close(fd);
-	finish(rejected == 2 && applied == 1 && position == 65);
+	finish(rejected == 2 && applied == 2 && position == 40);
 }

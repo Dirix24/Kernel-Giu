@@ -46,3 +46,4 @@ obj-y += resolver/
 obj-y += temperature/
 obj-y += test/
 obj-y += trigger/
+obj-$(CONFIG_IIO_GIU_RANGE_SIM) += giu-range-sim.o

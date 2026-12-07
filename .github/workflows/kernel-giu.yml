@@ -64,6 +64,9 @@ jobs:
         env:
           GIU_PROFILE: ${{ matrix.profile }}
         run: tools/kernel-giu/smoke.sh "${{ matrix.arch }}" "$RUNNER_TEMP/giu"
+      - name: Verify latency records
+        if: matrix.arch == 'amd64'
+        run: python3 tools/kernel-giu/robot/latency-report.py "$RUNNER_TEMP/giu/serial.log" > "$RUNNER_TEMP/giu/latency.csv"
       - name: Test emulated UART
         if: matrix.name == 'amd64'
         run: |
@@ -79,6 +82,7 @@ jobs:
             ${{ runner.temp }}/giu/serial.log
             ${{ runner.temp }}/giu/SHA256SUMS
             ${{ runner.temp }}/giu/kernel.config
+            ${{ runner.temp }}/giu/latency.csv
             ${{ runner.temp }}/giu/initramfs.cpio.gz
             ${{ runner.temp }}/giu/bzImage
             ${{ runner.temp }}/giu/Image

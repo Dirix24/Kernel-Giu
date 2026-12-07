@@ -18,6 +18,8 @@ La demostración UART amplía la validación con una pérdida de comunicación d
 
 `GIU_PROFILE=realtime` añade PREEMPT_RT. Ambos perfiles miden 256 despertares de 1 ms en CPU 0 con `SCHED_OTHER` y `SCHED_FIFO`, en reposo y junto a una carga que recorre 16 MiB. `serial.log` registra mínimo, p50, p99 y máximo. Las cifras dependen de QEMU y del anfitrión. Para comparar, ejecuta los dos perfiles consecutivamente en la misma máquina y repite varias veces antes de extraer conclusiones. No se asigna un umbral de latencia física a esas cifras. [PREEMPT_RT en Linux](https://docs.kernel.org/core-api/real-time/index.html)
 
+El ensayo Adaptive monta cgroups v2 dentro del huésped y observa el total acumulado de PSI de CPU de dos cargas fijadas a una vCPU. Primero mide 400 ms con cuota fija sin límite. Si detecta al menos 10 ms de espera, activa una cuota de 20 ms por periodo de 100 ms y vuelve a medir. Registra presión y tiempo de CPU. La comprobación exige que se aplique la cuota y que disminuya el tiempo de CPU del grupo. No es una afirmación de mejora de latencia, memoria, E/S o consumo energético.
+
 ## Arquitecturas y hoja de ruta
 
 Las fuentes conservadas son Alpha, ARC, ARM, ARM64, C-SKY, Hexagon, LoongArch, m68k, MicroBlaze, MIPS, Nios II, OpenRISC, PA-RISC, PowerPC, RISC-V, s390, SuperH, SPARC, UML, x86 y Xtensa. AMD64, ARM64 y RISC-V 64 tienen pruebas funcionales de referencia. CI comprueba también el perfil i386 con compilación cruzada. ARM32, RISC-V 32 y las demás familias quedan pendientes de compilación y arranque en Kernel-Giu. La validación física queda pendiente para todas.
@@ -25,7 +27,7 @@ Las fuentes conservadas son Alpha, ARC, ARM, ARM64, C-SKY, Hexagon, LoongArch, m
 | Línea | Próxima prueba de aceptación |
 | --- | --- |
 | Electronics | Conectar un sensor documentado y comprobar GPIO, I²C o SPI con inyección de desconexión. Extender después a CAN, USB, PWM e interrupciones. |
-| Adaptive | Comparar cgroups v2 fijos frente a un ajuste basado en PSI bajo carga CPU, RAM y E/S. Registrar latencia y consumo por separado. |
+| Adaptive | Ampliar la comparación a memoria y E/S con cargas reproducibles. Registrar latencia y consumo por separado. |
 | Distributed | Ampliar el ensayo del relé UART a un protocolo de red autenticado. Medir retransmisiones, reinicios y reconexiones de sesiones. |
 | Secure y Recovery | Probar firma de módulos y arranque verificado con claves efímeras en QEMU. Ensayar rollback con una publicación anterior. |
 | Voice y Vision | Definir un conjunto de audio e imágenes etiquetado, medir errores y entregar observaciones al controlador sin acceso al actuador. |

@@ -4,6 +4,7 @@
 #include <linux/ktime.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
+#include <linux/string.h>
 
 #define GIU_RANGE_MIN_MM 20
 #define GIU_RANGE_MAX_MM 4000
@@ -52,6 +53,9 @@ static ssize_t giu_range_inject(struct iio_dev *indio_dev, uintptr_t private,
 	struct giu_range *range = iio_priv(indio_dev);
 	unsigned int distance;
 	int ret;
+
+	if (memchr(buf, '\0', len))
+		return -EINVAL;
 
 	ret = kstrtouint(buf, 10, &distance);
 	if (ret)

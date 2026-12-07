@@ -15,6 +15,7 @@
 #include <sys/sysinfo.h>
 #include <sys/time.h>
 #include <sys/utsname.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static void poweroff(void)
@@ -32,6 +33,22 @@ static void check(int ok, const char *test)
 	fprintf(stderr, "GIU FAIL %s (errno=%d)\n", test, errno);
 	poweroff();
 }
+
+#ifdef GIU_STAGE2
+static void run_lab(const char *path)
+{
+	int status;
+	pid_t child = fork();
+
+	check(child >= 0, "fork");
+	if (child == 0) {
+		execl(path, path, NULL);
+		_exit(127);
+	}
+	check(waitpid(child, &status, 0) == child && WIFEXITED(status) &&
+	      WEXITSTATUS(status) == 0, path);
+}
+#endif
 
 int main(void)
 {
@@ -81,6 +98,11 @@ int main(void)
 	check(fd >= 0 && syscall(SYS_finit_module, fd, "", 0) == 0, "module load");
 	close(fd);
 	check(syscall(SYS_delete_module, "probe", O_NONBLOCK) == 0, "module unload");
+#ifdef GIU_STAGE2
+	check(mount("sysfs", "/sys", "sysfs", 0, NULL) == 0, "sysfs");
+	run_lab("/robot");
+	run_lab("/latency");
+#endif
 	printf("GIU PASS\n");
 	fflush(stdout);
 	poweroff();

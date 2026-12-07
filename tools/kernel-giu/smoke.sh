@@ -6,6 +6,15 @@ if (( $# < 2 || $# > 3 )); then
     echo "Usage: $0 {amd64|arm64|riscv64} NEW_OUTPUT_DIR [LINUX_SOURCE]" >&2
     exit 2
 fi
+mode=${GIU_PROFILE:-smoke}
+case "$mode" in
+    smoke|stage2|realtime) ;;
+    *) echo "Unsupported GIU_PROFILE: $mode" >&2; exit 2 ;;
+esac
+if [[ $mode != smoke && $1 != amd64 ]]; then
+    echo 'The stage2 and realtime laboratory profiles currently require AMD64' >&2
+    exit 2
+fi
 kit=$(cd -- "$(dirname -- "$0")" && pwd)
 source_tree=$(realpath -- "${3:-$kit/../..}")
 out=$(realpath -m -- "$2")
@@ -47,6 +56,17 @@ if [[ $arch == riscv ]]; then
     boot_args="earlycon riscv_isa_fallback $boot_args"
     required+=(SERIAL_OF_PLATFORM FPU)
 fi
+guest_flags=()
+if [[ $mode != smoke ]]; then
+    cat "$profile" "$kit/stage2.config" > "$out/smoke.config"
+    profile="$out/smoke.config"
+    required+=(IIO_GIU_RANGE_SIM HIGH_RES_TIMERS)
+    guest_flags+=(-DGIU_STAGE2)
+fi
+if [[ $mode == realtime ]]; then
+    cat "$kit/realtime.config" >> "$profile"
+    required+=(PREEMPT_RT)
+fi
 "${kmake[@]}" KCONFIG_ALLCONFIG="$profile" allnoconfig
 for symbol in "${required[@]}"; do
     if ! grep -qx "CONFIG_$symbol=y" "$out/build/.config"; then
@@ -56,9 +76,16 @@ for symbol in "${required[@]}"; do
 done
 "${kmake[@]}" -j"${JOBS:-$(nproc)}" "$target" modules
 "${kmake[@]}" -j"${JOBS:-$(nproc)}" M="$out/module" modules
-"$compiler" -static -O2 -Wall -Wextra -Werror "$kit/guest.c" -o "$out/root/init"
+"$compiler" -static -O2 -Wall -Wextra -Werror "${guest_flags[@]}" "$kit/guest.c" -o "$out/root/init"
 cp "$out/module/probe.ko" "$out/root/"
 mkdir "$out/root/proc" "$out/root/dev"
+if [[ $mode != smoke ]]; then
+    mkdir "$out/root/sys"
+    "$compiler" -static -O2 -Wall -Wextra -Werror "$kit/robot/robot.c" -o "$out/root/robot"
+    "$compiler" -static -O2 -Wall -Wextra -Werror "$kit/robot/latency.c" -o "$out/root/latency"
+    cp "$kit/models/range-linear.txt" "$out/root/"
+    printf 'GIU_LINEAR_V1\ninvalid\n0\n' > "$out/root/invalid-model.txt"
+fi
 find "$out/root" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 (cd "$out/root" && find . -print0 | sort -z |
     cpio --null -o --format=newc --reproducible --owner=0:0) | gzip -n > "$out/initramfs.cpio.gz"
@@ -79,6 +106,10 @@ grep -q '^GIU STORAGE virtio sentinel verified' "$out/serial.log"
 grep -q '^GIU NETWORK UDP loopback verified' "$out/serial.log"
 grep -q 'GIU MODULE loaded' "$out/serial.log"
 grep -q 'GIU MODULE unloaded' "$out/serial.log"
+if [[ $mode != smoke ]]; then
+    grep -q '^GIU ROBOT PASS' "$out/serial.log"
+    grep -q '^GIU LATENCY PASS' "$out/serial.log"
+fi
 grep -q '^GIU PASS' "$out/serial.log"
 grep -q 'Power down' "$out/serial.log"
 if grep -Eq 'GIU FAIL|Kernel panic' "$out/serial.log"; then

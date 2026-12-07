@@ -33,11 +33,13 @@ def exchange(path, log):
             (b"ACTUATOR 200\n", b"REJECT 0\n"),
             (b"ACTUATOR " + b"9" * 40 + b"\n", b"REJECT 0\n"),
             (b"ACTUATOR 65\n", b"APPLIED 65\n"),
+            (None, b"STOP 0\n"),
+            (b"ACTUATOR 40\n", b"APPLIED 40\n"),
         ):
             if command:
                 log.write(f"host -> guest {command!r}\n")
                 sender.write(command)
-            received = read_frame(receiver, 120 if command is None else 15)
+            received = read_frame(receiver, 120 if expected.startswith(b"SENSOR") else 15)
             log.write(f"guest -> host {received!r}\n")
             if received != expected:
                 raise RuntimeError(f"UART response {received!r}, expected {expected!r}")

@@ -101,6 +101,7 @@ static void infer(int output, int distance, const char *model)
 	struct timespec begin, finish;
 	struct rusage usage;
 	int slope, offset;
+	volatile int prediction;
 
 	if (setgroups(0, NULL) || setgid(65534) || setuid(65534) ||
 	    prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
@@ -110,9 +111,10 @@ static void infer(int output, int distance, const char *model)
 		_exit(2);
 	if (clock_gettime(CLOCK_MONOTONIC, &begin))
 		_exit(3);
-	result.speed = (slope * distance) / 1000 + offset;
+	prediction = (slope * distance) / 1000 + offset;
 	if (clock_gettime(CLOCK_MONOTONIC, &finish) || getrusage(RUSAGE_SELF, &usage))
 		_exit(3);
+	result.speed = prediction;
 	result.ns = (finish.tv_sec - begin.tv_sec) * 1000000000L +
 		    finish.tv_nsec - begin.tv_nsec;
 	result.rss_kib = usage.ru_maxrss;

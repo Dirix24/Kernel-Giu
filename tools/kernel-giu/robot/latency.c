@@ -72,29 +72,38 @@ int main(void)
 {
 	cpu_set_t cpu;
 	pid_t load;
-	int ret;
+	int ret, ready[2], status;
+	char started;
 
 	CPU_ZERO(&cpu);
 	CPU_SET(0, &cpu);
 	if (sched_setaffinity(0, sizeof(cpu), &cpu) ||
-	    measure(SCHED_OTHER, 0) || measure(SCHED_FIFO, 0))
+	    measure(SCHED_OTHER, 0) || measure(SCHED_FIFO, 0) || pipe(ready))
 		return 1;
 	load = fork();
 	if (load == 0) {
 		const size_t length = 16 * 1024 * 1024;
 		volatile unsigned char *memory = calloc(length, 1);
 
-		if (!memory)
+		close(ready[0]);
+		if (!memory || write(ready[1], "R", 1) != 1)
 			_exit(1);
+		close(ready[1]);
 		for (;;)
 			for (size_t i = 0; i < length; i += 64)
 				memory[i]++;
 	}
-	if (load < 0)
+	close(ready[1]);
+	if (load < 0 || read(ready[0], &started, 1) != 1) {
+		close(ready[0]);
+		if (load > 0)
+			waitpid(load, NULL, 0);
 		return 1;
+	}
+	close(ready[0]);
 	ret = measure(SCHED_OTHER, 1) || measure(SCHED_FIFO, 1);
 	kill(load, SIGKILL);
-	if (waitpid(load, NULL, 0) != load || ret)
+	if (waitpid(load, &status, 0) != load || !WIFSIGNALED(status) || ret)
 		return 1;
 	puts("GIU LATENCY PASS");
 	return 0;

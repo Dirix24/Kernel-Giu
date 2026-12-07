@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if (( $# < 2 || $# > 3 )); then
-    echo "Usage: $0 {amd64|arm64|riscv64} NEW_OUTPUT_DIR [LINUX_SOURCE]" >&2
+    echo "Usage: $0 {amd64|i386|arm64|riscv64} NEW_OUTPUT_DIR [LINUX_SOURCE]" >&2
     exit 2
 fi
 mode=${GIU_PROFILE:-smoke}
@@ -22,6 +22,8 @@ case "$out/" in "$source_tree/"*) echo 'Use an output directory outside Linux so
 case "$1" in
     amd64) arch=x86; triple=""; target=bzImage; image=arch/x86/boot/bzImage
            qemu=qemu-system-x86_64; machine=q35; console=ttyS0; bus=pci; cpu=max ;;
+    i386) arch=x86; triple=i686-linux-gnu-; target=bzImage; image=arch/x86/boot/bzImage
+          qemu=qemu-system-x86_64; machine=q35; console=ttyS0; bus=pci; cpu=max ;;
     arm64) arch=arm64; triple=aarch64-linux-gnu-; target=Image; image=arch/arm64/boot/Image
            qemu=qemu-system-aarch64; machine=virt; console=ttyAMA0; bus=device; cpu=cortex-a57 ;;
     riscv64) arch=riscv; triple=riscv64-linux-gnu-; target=Image; image=arch/riscv/boot/Image
@@ -50,6 +52,11 @@ kmake=(make -C "$source_tree" O="$out/build" ARCH="$arch" CROSS_COMPILE="$triple
 profile="$kit/smoke.config"
 boot_args="console=$console rdinit=/init loglevel=7 panic=1"
 required=(MODULES MODULE_UNLOAD BLK_DEV_INITRD RD_GZIP BINFMT_ELF INET DEVTMPFS PROC_FS VIRTIO_BLK)
+if [[ $1 == i386 ]]; then
+    sed 's/^CONFIG_64BIT=y$/CONFIG_64BIT=n/' "$profile" > "$out/smoke.config"
+    profile="$out/smoke.config"
+    required+=(X86_32)
+fi
 if [[ $arch == riscv ]]; then
     cat "$profile" "$kit/riscv64.config" > "$out/smoke.config"
     profile="$out/smoke.config"

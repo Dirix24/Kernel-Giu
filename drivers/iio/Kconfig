@@ -21,6 +21,13 @@ config IIO_BUFFER
 
 if IIO_BUFFER
 	source "drivers/iio/buffer/Kconfig"
+config IIO_GIU_RANGE_SIM
+	tristate "Kernel-Giu virtual range sensor"
+	help
+	  Provide an injectable IIO range sample with an expiry deadline
+	  for robot controller tests in disposable virtual machines.
+	  This device has no physical bus or actuator connections.
+
 endif # IIO_BUFFER
 
 config IIO_CONFIGFS
@@ -112,5 +119,12 @@ source "drivers/iio/pressure/Kconfig"
 source "drivers/iio/proximity/Kconfig"
 source "drivers/iio/resolver/Kconfig"
 source "drivers/iio/temperature/Kconfig"
+
+config IIO_GIU_RANGE_SIM
+	tristate "Kernel-Giu virtual range sensor"
+	help
+	  Provide an injectable IIO range sample with an expiry deadline
+	  for robot controller tests in disposable virtual machines.
+	  This device has no physical bus or actuator connections.
 
 endif # IIO

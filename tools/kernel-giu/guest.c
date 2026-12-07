@@ -102,6 +102,7 @@ int main(void)
 	check(mount("sysfs", "/sys", "sysfs", 0, NULL) == 0, "sysfs");
 	run_lab("/robot");
 	run_lab("/latency");
+	run_lab("/adaptive");
 #endif
 	printf("GIU PASS\n");
 	fflush(stdout);

@@ -67,7 +67,7 @@ guest_flags=()
 if [[ $mode != smoke ]]; then
     cat "$profile" "$kit/stage2.config" > "$out/smoke.config"
     profile="$out/smoke.config"
-    required+=(IIO_GIU_RANGE_SIM HIGH_RES_TIMERS)
+    required+=(IIO_GIU_RANGE_SIM HIGH_RES_TIMERS MULTIUSER PSI CGROUP_SCHED CFS_BANDWIDTH)
     guest_flags+=(-DGIU_STAGE2)
 fi
 if [[ $mode == realtime ]]; then
@@ -87,9 +87,10 @@ done
 cp "$out/module/probe.ko" "$out/root/"
 mkdir "$out/root/proc" "$out/root/dev"
 if [[ $mode != smoke ]]; then
-    mkdir "$out/root/sys"
-    "$compiler" -static -O2 -Wall -Wextra -Werror "$kit/robot/robot.c" -o "$out/root/robot"
-    "$compiler" -static -O2 -Wall -Wextra -Werror "$kit/robot/latency.c" -o "$out/root/latency"
+    mkdir "$out/root/sys" "$out/root/cgroup"
+    for program in robot latency adaptive; do
+        "$compiler" -static -O2 -Wall -Wextra -Werror "$kit/robot/$program.c" -o "$out/root/$program"
+    done
     cp "$kit/models/range-linear.txt" "$out/root/"
     printf 'GIU_LINEAR_V1\ninvalid\n0\n' > "$out/root/invalid-model.txt"
 fi
@@ -116,6 +117,7 @@ grep -q 'GIU MODULE unloaded' "$out/serial.log"
 if [[ $mode != smoke ]]; then
     grep -q '^GIU ROBOT PASS' "$out/serial.log"
     grep -q '^GIU LATENCY PASS' "$out/serial.log"
+    grep -q '^GIU ADAPTIVE PASS' "$out/serial.log"
 fi
 grep -q '^GIU PASS' "$out/serial.log"
 grep -q 'Power down' "$out/serial.log"
